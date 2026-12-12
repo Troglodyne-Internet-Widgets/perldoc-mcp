@@ -1,0 +1,65 @@
+#!/usr/bin/env perl
+package Perldoc::MCP::Bin;
+
+# ABSTRACT: Serve the perldoc index to an MCP client over stdio
+
+use 5.014;
+use strict;
+use warnings FATAL => 'all';
+use re '/aas';
+
+use Getopt::Long qw{GetOptionsFromArray};
+use Pod::Usage   qw{pod2usage};
+
+use Perldoc::MCP;
+
+exit main(@ARGV) if !caller;
+
+# Run the server until standard input ends.
+# @param   argv  List[Str]  the arguments of the command line
+# @returns Int  the exit code
+# @example Perldoc::MCP::Bin::main( '--index', $file );
+sub main {
+    my (@argv) = @_;
+    my %opts;
+
+    # Usage goes to standard error, which the client shows, and not into the
+    # stream of the protocol.
+    if ( !GetOptionsFromArray( \@argv, \%opts, 'index=s', 'help' ) ) {
+        pod2usage( -exitval => 'NOEXIT', -verbose => 0, -output => \*STDERR );
+        return 2;
+    }
+    if ( $opts{help} ) {
+        pod2usage( -exitval => 'NOEXIT', -verbose => 1, -output => \*STDERR );
+        return 0;
+    }
+
+    # Standard output carries the protocol, so nothing else may write to it.
+    binmode STDIN;
+    binmode STDOUT;
+    return Perldoc::MCP->new( index_path => $opts{index} )->run( \*STDIN, \*STDOUT );
+}
+
+1;
+
+=head1 SYNOPSIS
+
+    perl -I/path/to/lib bin/perldoc-mcp [--index FILE]
+
+=head1 DESCRIPTION
+
+An MCP client starts this program and speaks JSON-RPC to it over standard
+input and output.  See L<Perldoc::MCP> for the tools that it offers.
+
+=head1 OPTIONS
+
+=over
+
+=item B<--index> FILE
+
+The index to serve.  By default, C<$PERLDOC_MCP_INDEX>, or
+F<perldoc-mcp/index.sqlite> under C<$XDG_DATA_HOME>.
+
+=back
+
+=cut

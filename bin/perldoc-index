@@ -1,0 +1,122 @@
+#!/usr/bin/env perl
+package Perldoc::Index::Bin;
+
+# ABSTRACT: Build or refresh the perldoc index
+
+use 5.014;
+use strict;
+use warnings FATAL => 'all';
+use re '/aas';
+
+use Getopt::Long qw{GetOptionsFromArray};
+use Pod::Usage   qw{pod2usage};
+
+use Perldoc::Index;
+use Perldoc::Index::Ingest;
+
+exit main(@ARGV) if !caller;
+
+# Bring the index up to date with each source that the arguments name.
+# @param   argv  List[Str]  the arguments of the command line
+# @returns Int  the exit code: 0, or 1 if a source failed
+# @example Perldoc::Index::Bin::main( '--index', $file, '--source', "cpan=$dir" );
+sub main {
+    my (@argv) = @_;
+    my %opts = ( source => [], 'core-lib' => [] );
+    if ( !GetOptionsFromArray( \@argv, \%opts, qw{index=s source=s@ core core-lib=s@ core-label=s quiet help} ) ) {
+        pod2usage( -exitval => 'NOEXIT', -verbose => 0, -output => \*STDERR );
+        return 2;
+    }
+    if ( $opts{help} ) {
+        pod2usage( -exitval => 'NOEXIT', -verbose => 1 );
+        return 0;
+    }
+    if ( !@{ $opts{source} } && !$opts{core} ) {
+        pod2usage( -exitval => 'NOEXIT', -verbose => 0, -output => \*STDERR, -message => "Name a --source, or --core.\n" );
+        return 2;
+    }
+
+    my @sources;
+    foreach my $spec ( @{ $opts{source} } ) {
+        my ( $name, $root ) = $spec =~ m/\A ([\w-]+) = (.+) \z/x;
+        if ( !defined $root ) {
+            pod2usage( -exitval => 'NOEXIT', -verbose => 0, -output => \*STDERR, -message => "--source takes NAME=DIR or NAME=URL, not $spec\n" );
+            return 2;
+        }
+        push @sources, [ $name, $root ];
+    }
+
+    my $index  = Perldoc::Index->new( path => $opts{index} );
+    my $log    = $opts{quiet} ? sub { } : sub { print {*STDOUT} "$_[0]\n" };
+    my $ingest = Perldoc::Index::Ingest->new( index => $index, log => $log );
+
+    my $failed = 0;
+    foreach my $source (@sources) {
+        my ( $name, $root ) = @{$source};
+        my $counts = eval { $ingest->ingest_source( name => $name, root => $root ) };
+        if ( !$counts ) {
+            warn "Source $name failed: $@";
+            $failed = 1;
+            next;
+        }
+        print {*STDOUT} "$name: " . join( ', ', map { "$counts->{$_} $_" } qw{added removed failed missing} ) . "\n";
+    }
+    if ( $opts{core} ) {
+        my @dirs = @{ $opts{'core-lib'} };
+        $ingest->ingest_core( ( @dirs ? ( dirs => \@dirs ) : () ), ( defined $opts{'core-label'} ? ( label => $opts{'core-label'} ) : () ) );
+    }
+
+    my $stats = $index->stats();
+    print {*STDOUT} $index->path() . ": $stats->{archives} archives, $stats->{docs} documents, $stats->{chunks} sections\n";
+    return $failed;
+}
+
+1;
+
+=head1 SYNOPSIS
+
+    perl -Ilib bin/perldoc-index [--index FILE] [--source NAME=DIR|URL ...]
+        [--core [--core-lib DIR ...] [--core-label LABEL]] [--quiet]
+
+=head1 DESCRIPTION
+
+Each source has the layout of CPAN: F<modules/02packages.details.txt.gz> and
+F<authors/id/>.  A run adds the archives that are new since the last run, and
+removes the ones that the source no longer has.  Run it after each sync of the
+mirror.  See L<Perldoc::Index::Ingest>.
+
+=head1 OPTIONS
+
+=over
+
+=item B<--index> FILE
+
+The index to write.  By default, C<$PERLDOC_MCP_INDEX>, or
+F<perldoc-mcp/index.sqlite> under C<$XDG_DATA_HOME>.
+
+=item B<--source> NAME=DIR, B<--source> NAME=URL
+
+A source, and the name that the index gives it, such as C<cpan> or
+C<darkpan>.  Repeat it for each source.
+
+=item B<--core>
+
+Index the documentation of a perl as well, as the source C<core>.
+
+=item B<--core-lib> DIR
+
+A library directory of that perl, such as its privlib.  Repeat it for each.
+By default, the privlib and archlib of the perl that runs this program.
+
+=item B<--core-label> LABEL
+
+The name of that perl in the index, by default C<perl-> and its version.  The
+core documentation is read again only when the label changes.
+
+=item B<--quiet>
+
+Print only the totals, not a line for each archive.
+
+=back
+
+=cut

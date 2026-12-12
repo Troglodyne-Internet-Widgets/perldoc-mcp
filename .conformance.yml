@@ -1,0 +1,31 @@
+flavor: troglodyne-compat
+source:
+  git: https://github.com/Troglodyne-Internet-Widgets/perl-slop-plugin.git
+  path: skills/packaging-perl
+variables:
+  DIST: Perldoc-MCP
+  AUTHOR_NAME: George S. Baugh
+  AUTHOR_EMAIL: george@troglodyne.net
+  COPYRIGHT_HOLDER: Troglodyne LLC
+  YEAR: '2026'
+  GITHUB_USER: Troglodyne-Internet-Widgets
+  CPAN_ID: TEODESIAN
+checks:
+  CriticProfile:
+    overrides:
+      # The plugin runs bin/perldoc-mcp from its checkout, as perl bin/perldoc-mcp,
+      # and never installs it.  #!perl works only once installed.  #!perl stays
+      # allowed for .tests-covering-map.pl, which tests-covering reads with do
+      # and nothing runs.
+      logicLAB::RequireSheBang:
+        formats: '#!/usr/bin/env perl || #!perl'
+      # bin/ ships programs, so unused subs in lib/ mean something here.
+      # code_text is called from the replacement of an s///e in plain_heading,
+      # which the policy does not read.
+      ProhibitUnusedDefinitions:
+        allow_subs: code_text
+      # Loaded for what they do on import, not for a symbol: Test2::V1 -i
+      # imports its tools by a flag that the policy does not read, the plugins
+      # change how the test runs, and FindBin::libs changes @INC.
+      ProhibitUnusedImports:
+        allow: re Test2::V1 Test2::Plugin::NoWarnings Test2::Plugin::UTF8 FindBin::libs

@@ -1,0 +1,11 @@
+{
+  "name": "perldoc",
+  "description": "An MCP server that gives agents the POD of every CPAN distribution, a darkpan and core perl, so that a Perl API question needs no web search",
+  "version": "0.1.0",
+  "author": {
+    "name": "George S. Baugh"
+  },
+  "homepage": "https://github.com/Troglodyne-Internet-Widgets/perldoc-mcp",
+  "repository": "https://github.com/Troglodyne-Internet-Widgets/perldoc-mcp",
+  "license": "MIT"
+}
