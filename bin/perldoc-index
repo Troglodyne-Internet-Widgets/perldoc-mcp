@@ -46,7 +46,11 @@ sub main {
         push @sources, [ $name, $root ];
     }
 
-    my $index  = Perldoc::Index->new( path => $opts{index} );
+    my $index = Perldoc::Index->new( path => $opts{index} );
+
+    # A warning of a POD parser goes to STDERR at once, so the log flushes each
+    # line to stay in step with it.
+    STDOUT->autoflush(1);
     my $log    = $opts{quiet} ? sub { } : sub { print {*STDOUT} "$_[0]\n" };
     my $ingest = Perldoc::Index::Ingest->new( index => $index, log => $log );
 
