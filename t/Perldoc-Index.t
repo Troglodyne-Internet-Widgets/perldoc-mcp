@@ -108,6 +108,26 @@ subtest 'search' => sub {
     is( $index->search( '!!!', 10 ),                                                 [],                                                                'a query with no words finds nothing' );
 };
 
+subtest 'search ranks a sub of core that the query names first' => sub {
+    my $index = new_index('core-rank.sqlite');
+    $index->add_archive(
+        source => 'cpan', path => 'A/AU/AUTHOR/Formatter-1.0.tar.gz', dist => 'Formatter', version => '1.0',
+        docs   => [ doc( 'Formatter', DESCRIPTION => 'sprintf sprintf sprintf with vectors and a vector flag, flag, flag' ) ]
+    );
+    $index->add_archive(
+        source => 'core', path => 'perl-5.40.0', dist => 'perl',
+        docs   => [ doc( 'perlfunc', 'sprintf FORMAT, LIST' => 'formats; see the vector flag for vectors' ) ]
+    );
+    $index->add_archive(
+        source => 'cpan', path => 'A/AU/AUTHOR/HTTP-Request-1.0.tar.gz', dist => 'HTTP-Request', version => '1.0',
+        docs   => [ doc( 'HTTP::Request', METHODS => 'an http request' ), doc( 'http', NAME => 'an http request' ) ]
+    );
+
+    is( $index->search( 'sprintf vectors flag', 10 )->[0]{module}, 'perlfunc',      'a sub of core that the query names comes before a closer match on CPAN' );
+    is( $index->search( 'vectors flag',         10 )->[0]{module}, 'Formatter',     'and bm25 decides when the query names no sub' );
+    is( $index->search( 'http request',         10 )->[0]{module}, 'HTTP::Request', 'a page on CPAN whose name is a lowercase word is not taken for a module that the query names' );
+};
+
 subtest 'get_doc' => sub {
     my $index = new_index('get.sqlite');
     $index->add_archive( source => 'cpan',    path => 'A/AU/AUTHOR/Foo-2.0.tar.gz', dist => 'Foo', version => '2.0', docs => [ doc( 'Foo', NAME => 'from cpan' ) ] );

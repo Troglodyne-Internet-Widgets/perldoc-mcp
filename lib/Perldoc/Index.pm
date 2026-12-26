@@ -266,8 +266,11 @@ sub fts_query {
 }
 
 # Search the chunks.  All the words must match; if no chunk has all of them,
-# any word may.  A chunk of a module that the query names outright ranks
-# first.  The perldelta pages of core rank last, because they mention every
+# any word may.  First come the chunks of a module that the query names, in its
+# case, and the chunks of core whose heading starts with a word of the query,
+# such as perlfunc's sprintf for "sprintf vectors".  A lowercase name counts
+# only in core, so that a page on CPAN named for a common word, such as http,
+# does not.  The perldelta pages of core rank last, because they mention every
 # function they changed and document none.  Then bm25 decides.
 # @param   query  Str  the words to look for
 # @param   limit  Int  the most hits to return, by default 10
@@ -278,10 +281,12 @@ sub search {
     my ( $self, $query, $limit ) = @_;
     $limit = 10 if !defined $limit || $limit !~ m/\A\d+\z/x || $limit < 1;
 
-    # The module names in the query, between spaces, so that instr() matches
-    # whole names only.
-    my $names = join q{ }, q{}, ( map { lc } $query =~ m/([[:alpha:]_][\w]*(?:::\w+)*)/gx ), q{};
+    # The names and words of the query, between spaces, so that instr()
+    # matches whole ones only.
+    my $names = join q{ }, q{}, ( $query =~ m/([[:alpha:]_][\w]*(?:::\w+)*)/gx ), q{};
 
+    # The first word of a heading ends at a space or a parenthesis, as
+    # pick_section of Perldoc::MCP reads it.
     my $sql = sprintf <<'SQL', @BM25_WEIGHTS;
 SELECT c.module, c.section, snippet(chunks_fts, 2, '[', ']', '...', 16) AS snippet,
        a.dist, a.version, a.source, bm25(chunks_fts, %f, %f, %f) AS score
@@ -289,9 +294,13 @@ SELECT c.module, c.section, snippet(chunks_fts, 2, '[', ']', '...', 16) AS snipp
   JOIN chunks c ON c.id = chunks_fts.rowid
   JOIN docs d ON d.id = c.doc_id
   JOIN archives a ON a.id = d.archive_id
- WHERE chunks_fts MATCH ?
- ORDER BY instr(?, ' ' || lower(c.module) || ' ') > 0 DESC, c.module GLOB 'perl*delta' ASC, score
- LIMIT ?
+ WHERE chunks_fts MATCH ?1
+ ORDER BY ( instr(?2, ' ' || c.module || ' ') > 0 AND ( c.module GLOB '[A-Z]*' OR a.source = 'core' ) )
+       OR ( a.source = 'core'
+            AND instr(?2, ' ' || substr(replace(c.heading, '(', ' '), 1, instr(replace(c.heading, '(', ' ') || ' ', ' ') - 1) || ' ') > 0 )
+          DESC,
+          c.module GLOB 'perl*delta' ASC, score
+ LIMIT ?3
 SQL
     my $sth = $self->{dbh}->prepare($sql);
     foreach my $op (qw{AND OR}) {

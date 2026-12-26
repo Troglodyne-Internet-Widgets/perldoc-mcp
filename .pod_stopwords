@@ -36,6 +36,7 @@ BackPAN
 backtick
 basename
 Baugh
+BioPerl
 bm
 Bool
 bugtracker
@@ -190,6 +191,7 @@ PCIe
 PEM
 perl
 perlcritic
+perldelta
 perldoc
 perlfunc
 perltidy
