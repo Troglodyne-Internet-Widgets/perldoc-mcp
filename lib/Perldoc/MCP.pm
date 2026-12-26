@@ -350,17 +350,28 @@ sub error_response {
 
 =head1 SETUP
 
-    # Claude Code
-    claude mcp add perldoc -- perl -I/path/to/perldoc-mcp/lib /path/to/perldoc-mcp/bin/perldoc-mcp
+The perl on the C<PATH> runs the server, so it needs the prerequisites of this
+distribution.  In a checkout:
+
+    dzil listdeps --missing | cpanm
+
+In Claude Code, the checkout is a plugin.  F<.claude-plugin/plugin.json>
+declares the server, so the checkout has no F<.mcp.json>.  To load the plugin
+for one session:
+
+    claude --plugin-dir /path/to/perldoc-mcp
+
+To load it in every session, put the absolute path of the checkout in
+C<$CLAUDE_CODE_PLUGIN_DIRS>.  To check the manifest:
+
+    claude plugin validate /path/to/perldoc-mcp
+
+Another client runs the server as a command:
 
     # Codex, in ~/.codex/config.toml
     [mcp_servers.perldoc]
     command = "perl"
     args = ["-I/path/to/perldoc-mcp/lib", "/path/to/perldoc-mcp/bin/perldoc-mcp"]
-
-    # Build or refresh the index, from a mirror on disk and a darkpan over HTTP
-    perl -Ilib bin/perldoc-index --source cpan=/path/to/mirror \
-        --source darkpan=https://cpan.test.test/darkpan --core
 
 =head1 DESCRIPTION
 
@@ -374,7 +385,8 @@ documentation of a perl, through two tools of the Model Context Protocol:
 =item C<search_perldoc(query, limit?)>
 
 A full-text search, ranked by bm25.  A module that the query names ranks
-first.  Each hit is C<Module::Name - section - snippet>.
+first, and so does a function of core that it names, such as C<sprintf>.  Each
+hit is C<Module::Name - section - snippet>.
 
 =item C<get_pod(module, section?)>
 
@@ -396,5 +408,77 @@ The file of the index is C<$PERLDOC_MCP_INDEX>, or the default that
 L<Perldoc::Index> names.  It holds only the newest release of each
 distribution, as the mirror does.  A project that pins an older release may
 find that its API differs.
+
+=head1 BUILDING THE INDEX
+
+F<bin/perldoc-index> builds the index, and brings it up to date.  It reads a
+mirror of CPAN, such as one of L<CPAN::Mini>, from a directory or over HTTP or
+HTTPS.  It reads a darkpan in the same way.  With C<--core>, it also reads the
+documentation of the perl that runs it:
+
+    perl -Ilib bin/perldoc-index --source cpan=https://cpan.test.test/CPAN \
+        --source darkpan=https://cpan.test.test/darkpan --core
+
+Give the darkpan only when its F<modules/02packages.details.txt.gz> exists.  A
+source without that file fails.  The run still reads the other sources, but it
+ends with exit status 1.
+
+The first run reads every release, and it takes the longest.  For the whole of
+CPAN, from a mirror on the local network, it took 34 minutes, and it wrote an
+index of about 2.2 GB.  A later run reads only the releases that are new since
+the last one.  When nothing is new, it takes a few seconds.
+
+Run it after each sync of the mirror, for example from cron, an hour after the
+sync starts:
+
+    41 4 * * * cd /path/to/perldoc-mcp && perl -Ilib bin/perldoc-index --quiet --source cpan=/path/to/mirror --core
+
+=head2 Where the index lives
+
+The server reads the index from a local file, and it speaks only over
+standard input and output.  So each machine that runs the server needs its own
+copy of the index.  Build the index on that machine, or build it once and copy
+the file to each machine.  Copy it only when no run of F<bin/perldoc-index> is
+in progress.  During a run, part of the index is in a second file, the
+F<-wal> file beside it.
+
+The first search after the index has left the memory of the machine reads the
+file from disk again.  On an index of all of CPAN, that search can take ten
+seconds or more.  The next searches take less than a second.
+
+=head2 The status of a release
+
+The index records the status of each release that it read.  A later run does
+not read that release again.
+
+=over
+
+=item ok
+
+The documentation of the release is in the index.
+
+=item empty
+
+The release has no POD.
+
+=item partial
+
+The archive has an error after some of its files, and the documentation of
+those files is in the index.  Some old archives have data after the end of the
+archive, and L<Archive::Tar> reports it as an error.
+
+=item unsupported
+
+The archive is not a tar file, for example a zip file.
+
+=item error
+
+No file of the archive could be read.
+
+=back
+
+A release that the mirror does not have is not recorded, so the next run
+tries it again.  L<CPAN::Mini> leaves out the releases of perl itself, and some
+others, such as BioPerl.
 
 =cut
