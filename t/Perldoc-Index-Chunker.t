@@ -29,6 +29,7 @@ subtest 'plain_heading' => sub {
     is( plain_heading('L</local>'),                     'local',                      'a link inside the page shows the section' );
     is( plain_heading('L<https://cpan.test.test/x/y>'), 'https://cpan.test.test/x/y', 'a URL is not split at its slashes' );
     is( plain_heading("X<index entry>new  \n"),         'new',                        'an index entry shows nothing, and space is trimmed' );
+    is( plain_heading('see L<> and L</>'),              'see and',                    'an empty link shows nothing' );
 };
 
 subtest 'to_chars' => sub {

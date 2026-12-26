@@ -109,6 +109,7 @@ sub code_text {
     return $inner                    if index( $inner, '://' ) >= 0;
 
     my ( $page, $section ) = split m{/}x, $inner, 2;
+    $page    //= q{};
     $section //= q{};
     $section =~ s/\A "|" \z//gx;
     return $page    if $section eq q{};
