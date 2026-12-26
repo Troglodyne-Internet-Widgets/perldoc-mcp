@@ -83,6 +83,7 @@ subtest 'wanted_file' => sub {
     is( Perldoc::Index::Ingest::wanted_file('Foo-1.0/script/foo'),      'script/foo', 'a script' );
     is( Perldoc::Index::Ingest::wanted_file('Foo-1.0/t/lib/X.pm'),      undef,        'not a module of the tests' );
     is( Perldoc::Index::Ingest::wanted_file('Foo-1.0/inc/Module.pm'),   undef,        'or a bundled one' );
+    is( Perldoc::Index::Ingest::wanted_file('Foo-1.0/bundled/D/X.pm'),  undef,        'under bundled/ too' );
     is( Perldoc::Index::Ingest::wanted_file('Foo-1.0/.git/X.pm'),       undef,        'or a hidden one' );
     is( Perldoc::Index::Ingest::wanted_file('Foo-1.0/README.pod'),      undef,        'or a README' );
     is( Perldoc::Index::Ingest::wanted_file('Foo-1.0/bin/x.sh'),        undef,        'or a shell script' );
@@ -160,6 +161,31 @@ subtest 'ingest_archive records an archive it cannot read' => sub {
     my $ingest = Perldoc::Index::Ingest->new( index => $index );
     like( $ingest->ingest_archive( 'cpan', $root, $path ), qr/\A error: \s Cannot \s read/x, 'the status says why' );
     like( $index->archives('cpan')->{$path},               qr/\A error:/x,                   'and the index keeps it, so the next run does not try again' );
+};
+
+subtest 'ingest_archive keeps what it read before junk after the end of a tar' => sub {
+    my $root = path_in('junk');
+    my $path = 'A/AU/AUTHOR/Junk-1.0.tar';
+    my $file = File::Spec->catfile( $root, 'authors', 'id', split m{/}x, $path );
+    make_path( File::Spec->catdir( $root, qw{authors id A AU AUTHOR} ) );
+
+    # An old tar padded its last record with what its buffer held, after the
+    # two zero blocks that end the archive: here a stale header, whose data
+    # the archive does not have.
+    my $tar = Archive::Tar->new();
+    $tar->add_data( 'Junk-1.0/lib/Junk.pm', module_source( 'Junk', 'junking' ) );
+    my $bytes = $tar->write();
+    open( my $fh, '>:raw', $file ) or die "Cannot write $file: $!\n";
+    print {$fh} $bytes . substr( $bytes, 0, 512 );
+    close $fh or die "Cannot close $file: $!\n";
+
+    my $index  = Perldoc::Index->new( path => path_in('junk.sqlite') );
+    my $ingest = Perldoc::Index::Ingest->new( index => $index );
+    like(
+        $ingest->ingest_archive( 'cpan', $root, $path ), qr/\A partial: \s Cannot \s read .* missing \s data/x,
+        'the status says that the read stopped early, and why'
+    );
+    like( $index->get_doc('Junk'), { file => 'lib/Junk.pm' }, 'and the doc read before the junk is kept' );
 };
 
 subtest 'fetch over HTTP' => sub {

@@ -22,7 +22,7 @@ use Perldoc::Index::Chunker qw{extract_pod chunk_pod module_name};
 # The first directory of a distribution under which no file is documentation of
 # the distribution: tests, bundled copies of other modules, build output.
 Readonly my %SKIP_TOP => map { $_ => 1 } qw{
-  t xt inc local blib fatlib extlib _build author maint
+  t xt inc local blib fatlib extlib bundled _build author maint
   examples example eg share corpus benchmark bench
 };
 
@@ -148,11 +148,13 @@ sub add_doc {
 # Read the documentation of a tarball.  Nothing is written to disk: each file
 # is read from the archive into memory, and only regular files are read, so a
 # link or a path with .. in it cannot reach outside.  No code of the archive
-# runs.
+# runs.  A read that fails after some members keeps the docs of those members,
+# because each member that Archive::Tar returns is whole.
 # @param   file  Str  the path of the tarball
-# @returns ArrayRef[HashRef]  the docs, as doc_from_source returns them
-# @throws  when the archive cannot be read
-# @example my $docs = $ingest->docs_from_tarball($file);
+# @returns List  the docs, an ArrayRef of what doc_from_source returns; then
+#   the error that ended the read after some members, or undef
+# @throws  when no member of the archive can be read
+# @example my ( $docs, $partial ) = $ingest->docs_from_tarball($file);
 sub docs_from_tarball {
     my ( $self, $file ) = @_;
 
@@ -163,15 +165,22 @@ sub docs_from_tarball {
     local $Archive::Tar::error = q{};
     my $next = Archive::Tar->iter( $file, 1 ) or die "Cannot read $file: " . Archive::Tar->error() . "\n";
     my %docs;
+    my $members = 0;
     while ( my $entry = $next->() ) {
+        $members++;
         next if !$entry->is_file();
         my $rel = wanted_file( $entry->full_path() ) // next;
         next if $entry->size() > $self->{max_file_size};
         add_doc( \%docs, doc_from_source( $rel, $entry->get_content() ) );
     }
+
+    # Archive::Tar reads on past the zero blocks that end an archive, so the
+    # junk that some old tars left after them is an error here.
     my $error = Archive::Tar->error();
-    die "Cannot read $file: $error\n" if $error ne q{};
-    return [ @docs{ sort keys %docs } ];
+    return ( [ @docs{ sort keys %docs } ], undef ) if $error eq q{};
+    $error = "Cannot read $file: $error";
+    die "$error\n" if !$members;
+    return ( [ @docs{ sort keys %docs } ], $error );
 }
 
 # Get a file of a source onto the local disk.  A source at a path needs no
@@ -243,7 +252,8 @@ sub ingest_source {
 # @param   name  Str  the name of the source
 # @param   root  Str  the root of the source
 # @param   path  Str  the path of the archive under authors/id
-# @returns Str  the status: ok, empty, unsupported, missing, or an error
+# @returns Str  the status: ok, empty, unsupported, missing, partial with the
+#   error that ended the read, or an error
 # @example my $status = $ingest->ingest_archive( 'cpan', $root, 'A/AU/AUTHOR/Foo-1.0.tar.gz' );
 sub ingest_archive {
     my ( $self, $name, $root, $path ) = @_;
@@ -260,8 +270,13 @@ sub ingest_archive {
             $status = "error: $@";
         }
         else {
-            $docs   = eval { $self->docs_from_tarball($file) };
-            $status = $docs ? ( @{$docs} ? 'ok' : 'empty' ) : "error: $@";
+            my $partial;
+            ( $docs, $partial ) = eval { $self->docs_from_tarball($file) };
+            $status =
+                !$docs           ? "error: $@"
+              : defined $partial ? "partial: $partial"
+              : @{$docs}         ? 'ok'
+              :                    'empty';
             unlink $file if $root =~ m{\A https?://}x;
         }
     }

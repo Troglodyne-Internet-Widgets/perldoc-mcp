@@ -180,7 +180,7 @@ sub archives {
 # @param   dist     Str  the distribution
 # @param   version  Str  its version
 # @param   author   Str  its PAUSE id
-# @param   status   Str  ok, or why the archive has no documentation
+# @param   status   Str  ok, or why the archive has no documentation, or not all of it
 # @param   docs     ArrayRef[HashRef]  each with module, file, abstract and chunks, as
 #   Perldoc::Index::Chunker::chunk_pod returns them
 # @returns Int  the number of chunks added
