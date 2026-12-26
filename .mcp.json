@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "perldoc": {
-      "command": "perl",
-      "args": ["-I${CLAUDE_PLUGIN_ROOT}/lib", "${CLAUDE_PLUGIN_ROOT}/bin/perldoc-mcp"]
-    }
-  }
-}

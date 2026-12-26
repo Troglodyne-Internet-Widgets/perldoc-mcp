@@ -55,7 +55,7 @@ my %NO_TESTS = map { $_ => 1 } qw{
   .perltidyrc .perlcriticrc .perlcriticrc.compat .pod_stopwords .preferred_modules.ini .preferred_binaries.ini
   .mailmap .gitignore .gitattributes .tests-covering-map.pl
   .conformance.yml .perl-slop.json .claude/settings.json
-  .claude-plugin/plugin.json .mcp.json
+  .claude-plugin/plugin.json
 };
 
 return sub {
