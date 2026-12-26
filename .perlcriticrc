@@ -307,4 +307,4 @@ allow_if_computed_by = Test::MockModule->new Test::MockFile->file Test::MockFile
 
 # The overrides of .conformance.yml
 [ProhibitUnusedDefinitions]
-allow_subs = code_text
+allow_subs = code_text to_app
