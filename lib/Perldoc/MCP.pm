@@ -373,6 +373,12 @@ Another client runs the server as a command:
     command = "perl"
     args = ["-I/path/to/perldoc-mcp/lib", "/path/to/perldoc-mcp/bin/perldoc-mcp"]
 
+If a server on the network serves the index over HTTP, a client needs no
+checkout and no index of its own.  L<Perldoc::MCP::PSGI> is that server.  To
+use it from Claude Code:
+
+    claude mcp add --scope user --transport http perldoc https://cpan.test.test/mcp
+
 =head1 DESCRIPTION
 
 An agent that writes Perl needs the API of the modules that it calls.  Without
@@ -396,7 +402,7 @@ section of it.  A long document is cut, and its sections are listed.
 =back
 
 The server speaks JSON-RPC 2.0 over standard input and output, one message to
-a line.  It only reads.  L<Perldoc::Index::Ingest> fills the index, and
+a line.  L<Perldoc::MCP::PSGI> serves the same tools over HTTP.  Neither one writes to the index.  L<Perldoc::Index::Ingest> fills the index, and
 F<bin/perldoc-index> runs it.
 
 The server starts without an index.  Until one exists, each tool says so, and

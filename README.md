@@ -34,7 +34,7 @@ documentation of a perl, through two tools of the Model Context Protocol:
     section of it.  A long document is cut, and its sections are listed.
 
 The server speaks JSON-RPC 2.0 over standard input and output, one message to
-a line.  It only reads.  [Perldoc::Index::Ingest](https://metacpan.org/pod/Perldoc%3A%3AIndex%3A%3AIngest) fills the index, and
+a line.  [Perldoc::MCP::PSGI](https://metacpan.org/pod/Perldoc%3A%3AMCP%3A%3APSGI) serves the same tools over HTTP.  Neither one writes to the index.  [Perldoc::Index::Ingest](https://metacpan.org/pod/Perldoc%3A%3AIndex%3A%3AIngest) fills the index, and
 `bin/perldoc-index` runs it.
 
 The server starts without an index.  Until one exists, each tool says so, and
@@ -301,6 +301,14 @@ Another client runs the server as a command:
 [mcp_servers.perldoc]
 command = "perl"
 args = ["-I/path/to/perldoc-mcp/lib", "/path/to/perldoc-mcp/bin/perldoc-mcp"]
+```
+
+If a server on the network serves the index over HTTP, a client needs no
+checkout and no index of its own.  [Perldoc::MCP::PSGI](https://metacpan.org/pod/Perldoc%3A%3AMCP%3A%3APSGI) is that server.  To
+use it from Claude Code:
+
+```perl
+claude mcp add --scope user --transport http perldoc https://cpan.test.test/mcp
 ```
 
 # THE INDEX

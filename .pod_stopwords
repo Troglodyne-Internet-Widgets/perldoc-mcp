@@ -200,9 +200,11 @@ plaintext
 POSIX
 pragmas
 preflight
+prefork
 privlib
 proxied
 proxying
+PSGI
 readdir
 readonly
 recurse
@@ -235,9 +237,11 @@ sqlite
 SRV
 sshd
 SSL
+Starman
 stdin
 stdout
 Str
+Streamable
 StrictNum
 StringLike
 StrLike

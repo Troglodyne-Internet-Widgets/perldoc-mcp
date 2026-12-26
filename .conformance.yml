@@ -21,9 +21,10 @@ checks:
         formats: '#!/usr/bin/env perl || #!perl'
       # bin/ ships programs, so unused subs in lib/ mean something here.
       # code_text is called from the replacement of an s///e in plain_heading,
-      # which the policy does not read.
+      # which the policy does not read.  to_app is called from the .psgi file
+      # that a deployer writes, outside the distribution.
       ProhibitUnusedDefinitions:
-        allow_subs: code_text
+        allow_subs: code_text to_app
       # Loaded for what they do on import, not for a symbol: Test2::V1 -i
       # imports its tools by a flag that the policy does not read, the plugins
       # change how the test runs, and FindBin::libs changes @INC.
